@@ -76,8 +76,8 @@ function renderPay(){
    h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
    <div class="flex justify-between items-center cursor-pointer" onclick="openId=openId===${i}?null:${i};render()">
     <div><b>${esc(e.label)}</b>${e.fixedNet?' <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700">고정값</span>':''}${e.memo?' <span class="text-xs">📝</span>':''}
-    <div class="text-xs text-slate-500 num">급여 ${fmt(c.gross)} · 세금 ${fmt(c.tax)} · 공제 ${fmt(c.ded)}</div></div>
-    <div class="text-right"><div class="font-bold num">${fmt(c.net)}원</div><div class="text-xs text-slate-400">${open?'▲':'▼'}</div></div></div>`;
+    <div class="text-xs text-slate-500 num">급여 ${fmt(c.gross)}<br>세금 ${fmt(c.tax)} · 공제 ${fmt(c.ded)}</div></div>
+    <div class="text-right"><div class="font-bold num whitespace-nowrap">${fmt(c.net)}원</div><div class="text-xs text-slate-400">${open?'▲':'▼'}</div></div></div>`;
    if(open){
     const rows=[['기준급·기타',e.base],['고정시간외수당',e.fixedOT],['전환급',e.convert],['휴일근로수당',e.holiday],['급여 합계',c.gross],['소득세',-e.incomeTax],['지방소득세',-c.local],['소득세율',(c.rate*100).toFixed(1)+'%'],['국민연금',-c.pension],['건강보험',-c.health],['건강보험료 추가',-e.healthExtra],['노인장기요양보험',-c.care],['장기요양 추가',-e.careExtra],['고용보험',-c.employ],['식대·후원금',-e.meal],['개인연금 납부',-c.priv],['연말정산 추징',-e.yearEnd],['공제 합계',-c.ded],['건강보험 보수월액',c.hb],['고용보험 보수월액',c.employBase],['기타소득2',e.other2],['개인연금 회사부담',c.company]];
     h+=`<div class="mt-2 pt-2 border-t dark:border-slate-700 text-sm">`+rows.filter(([,v])=>v!==0).map(([n,v])=>`<div class="flex justify-between py-0.5"><span class="text-slate-500">${n}</span><span class="num">${typeof v==='string'?v:fmt(v)}</span></div>`).join('')+
@@ -125,7 +125,8 @@ function renderMemo(){
 function showModal(h){const m=document.getElementById('modal');document.getElementById('modalBody').innerHTML=h;m.classList.remove('hidden');m.classList.add('flex')}
 function closeModal(){const m=document.getElementById('modal');m.classList.add('hidden');m.classList.remove('flex')}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
-const F=(id,label,val,type='number')=>`<label class="block text-sm mb-2"><span class="text-slate-500">${label}</span><input id="f_${id}" type="${type}" value="${esc(val)}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`;
+const F=(id,label,val,type='number')=>{const money=type==='number'&&Math.abs(val)>=1000;const v=money?Number(val).toLocaleString('ko-KR'):val;return `<label class="block text-sm mb-2"><span class="text-slate-500">${label}</span><input id="f_${id}" type="${type==='number'?'text':type}" inputmode="${type==='number'?'decimal':'text'}" ${money?'oninput="fmtInput(this)"':''} value="${esc(v)}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`};
+function fmtInput(el){const neg=el.value.trim().startsWith('-');const d=el.value.replace(/[^0-9]/g,'');el.value=d?(neg?'-':'')+Number(d).toLocaleString('ko-KR'):''}
 const val=id=>document.getElementById('f_'+id).value;
 const num=id=>parseFloat(String(val(id)).replace(/,/g,''))||0;
 function editEntry(i){
