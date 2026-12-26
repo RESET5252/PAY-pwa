@@ -70,7 +70,7 @@ function renderPay(){
   const total=list.reduce((s,[e])=>s+calc(e).net,0);
   const ys=yearSet(y);
   h+=`<div class="mt-4 mb-2"><div class="flex justify-between items-baseline"><h2 class="font-bold text-lg">${y}년</h2><div class="text-sm text-slate-500">실수령 합계 <b class="num text-blue-900 dark:text-blue-300">${fmt(total)}원</b></div></div>
-  <div class="text-[11px] text-slate-500 mt-0.5">요율: 국민연금 ${(y+(s.ratePension*100).toFixed(4)).toFixed(2)}% · 건강보험 ${(y+(s.rateHealth*100).toFixed(4)).toFixed(3)}% · 장기요양 ${(y+(s.rateCare*100).toFixed(4)).toFixed(4)}% · 고용 ${(y+(s.rateEmploy*100).toFixed(4)).toFixed(2)}%<br>적용: 건강보험 보수월액 ${y}년 4월~${y+1}년 3월 (16번÷12) · 국민연금 기준소득월액 ${y}년 7월~${y+1}년 6월 갱신</div></div>`;
+  <div class="text-[11px] text-slate-500 mt-0.5">요율: 국민연금 ${(ys.ratePension*100).toFixed(2)}% · 건강보험 ${(ys.rateHealth*100).toFixed(3)}% · 장기요양 ${(ys.rateCare*100).toFixed(4)}% · 고용 ${(ys.rateEmploy*100).toFixed(2)}%<br>적용: 건강보험 보수월액 ${y}년 4월~${y+1}년 3월 (16번÷12) · 국민연금 기준소득월액 ${y}년 7월~${y+1}년 6월 갱신</div></div>`;
   for(const[e,i]of list){
    const c=calc(e), open=openId===i;
    h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
