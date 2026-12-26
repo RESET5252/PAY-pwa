@@ -160,8 +160,10 @@ function editYear(){
  <div class="grid grid-cols-2 gap-2">${F('ratePension','국민연금율 %',+(s.ratePension*100).toFixed(4))}${F('rateHealth','건강보험율 %',+(s.rateHealth*100).toFixed(4))}${F('rateCare','장기요양율 %',+(s.rateCare*100).toFixed(4))}${F('rateEmploy','고용보험율 %',+(s.rateEmploy*100).toFixed(4))}${F('ratePensionPrivate','개인연금율 %',+(s.ratePensionPrivate*100).toFixed(4))}</div>
  <div class="text-xs text-slate-500 mb-3 leading-relaxed">적용 시점<br>· 건강보험 보수월액: 그해 4월~다음해 3월, 16번 금액÷12 (1~3월은 전년도 설정)<br>· 국민연금 기준소득월액: 7월에 갱신되어 다음해 6월까지<br>· 건강보험료 추가·장기요양 추가: 정산 시점에 항목별로 입력 (모르면 0)</div>
  <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
+ ${data.years.some(v=>v.year===y)?`<button onclick="delYear(${y})" class="px-4 py-2 rounded-lg bg-red-100 text-red-700">삭제</button>`:''}
  <button onclick="saveYear()" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">저장</button></div>`);
 }
+function delYear(y){const n=data.entries.filter(e=>e.year===y).length;if(!confirm(y+'년 설정을 삭제할까요?'+(n?' 급여 항목 '+n+'건은 남아 있어요.':'')))return;data.years=data.years.filter(v=>v.year!==y);yearFilter=null;closeModal();save()}
 function saveYear(){
  const s={year:num('year'),total16:num('total16'),ratePension:num('ratePension')/100,rateHealth:num('rateHealth')/100,rateCare:num('rateCare')/100,rateEmploy:num('rateEmploy')/100,ratePensionPrivate:num('ratePensionPrivate')/100};
  const i=data.years.findIndex(v=>v.year===s.year); if(i>=0)data.years[i]=s;else data.years.push(s);
