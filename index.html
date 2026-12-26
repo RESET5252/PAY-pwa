@@ -55,7 +55,7 @@ function calc(e){
 }
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function render(){
- const tabs=[['pay','급여'],['tai','연봉·TAI'],['remit','송금'],['memo','메모']];
+ const tabs=[['pay','급여'],['tai','TAI'],['remit','송금'],['memo','메모']];
  document.getElementById('tabs').innerHTML=tabs.map(([k,n])=>`<button onclick="tab='${k}';render()" class="flex-1 py-2 rounded-xl font-bold ${tab===k?'bg-blue-900 text-white':'bg-white dark:bg-slate-800 shadow'}">${n}</button>`).join('');
  document.getElementById('fab').style.display=(tab==='memo'||tab==='remit')?'none':'block';
  if(tab==='pay')renderPay(); else if(tab==='tai')renderTai(); else if(tab==='remit')renderRemit(); else renderMemo();
@@ -106,15 +106,15 @@ function renderTai(){
   const growth=pc?(c.contract-pc)/pc*100:null;
   h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
   <div class="flex justify-between"><b class="text-lg">${t.year}년</b><button onclick="editTai(${i})" class="text-sm text-blue-700 dark:text-blue-300">수정</button></div>
-  <div class="grid grid-cols-2 gap-x-4 text-sm mt-1">
-  <div class="flex justify-between"><span class="text-slate-500">연봉 계약서</span><b class="num">${fmt(c.contract)}</b></div>
-  <div class="flex justify-between"><span class="text-slate-500">TAI 합계</span><b class="num">${fmt(c.tai)}</b></div>
-  <div class="flex justify-between"><span class="text-slate-500">PS 실수령액</span><span class="num">${fmt(t.psNet)}</span></div>
-  <div class="flex justify-between"><span class="text-slate-500">PS 비율</span><span class="num">${(c.ratio*100).toFixed(1)}%</span></div>
-  <div class="flex justify-between"><span class="text-slate-500">고과 / 지급율</span><span class="num">${t.grade} / ${(+(t.payRate*100).toFixed(2)).toFixed(0)}%</span></div>
-  <div class="flex justify-between"><span class="text-slate-500">업무성과급</span><span class="num">${fmt(t.perfBonus)}</span></div>
-  <div class="flex justify-between"><span class="text-slate-500">연봉상승률</span><span class="num">${growth===null?'-':growth.toFixed(1)+'%'}</span></div>
-  <div class="flex justify-between"><span class="text-slate-500">시급</span><span class="num">${fmt(c.hourly)}</span></div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 text-[15px] mt-1">
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">연봉 계약서</span><b class="num">${fmt(c.contract)}</b></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">TAI 합계</span><b class="num">${fmt(c.tai)}</b></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">PS 실수령액</span><span class="num">${fmt(t.psNet)}</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">PS 비율</span><span class="num">${(c.ratio*100).toFixed(1)}%</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">고과 / 지급율</span><span class="num">${(+t.grade).toFixed(1)} / ${(+(t.payRate*100).toFixed(2)).toFixed(0)}%</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">업무성과급</span><span class="num">${fmt(t.perfBonus)}</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">연봉상승률</span><span class="num">${growth===null?'-':growth.toFixed(1)+'%'}</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">시급</span><span class="num">${fmt(c.hourly)}</span></div>
   </div></div>`;
  }
  document.getElementById('view').innerHTML=h||'<div class="bg-white dark:bg-slate-800 rounded-2xl p-6 text-center">데이터가 없어요.</div>';
