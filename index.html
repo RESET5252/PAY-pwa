@@ -119,10 +119,38 @@ function renderTai(){
  }
  document.getElementById('view').innerHTML=h||'<div class="bg-white dark:bg-slate-800 rounded-2xl p-6 text-center">데이터가 없어요.</div>';
 }
+
+function psuChart(body){
+ const num=t=>parseFloat(String(t).replace(/[^0-9.]/g,''));
+ const baseM=/기준가[^0-9]*([0-9,]+)/.exec(body); if(!baseM)return'';
+ const base=num(baseM[1]);
+ const rows=[];
+ body.split('\n').forEach(l=>{const m=/^\s*(\d+)%\s*\|\s*([0-9,]+)(?:\s*\|\s*([0-9,]+))?/.exec(l);if(m)rows.push({pct:+m[1],min:num(m[2]),max:m[3]?num(m[3]):null})});
+ if(!rows.length)return'';
+ const W=340,H=190,pl=42,pr=10,pt=14,pb=30;
+ const xmin=base*0.85,xmax=Math.max(...rows.map(r=>r.max||r.min))*1.05;
+ const ymax=Math.max(...rows.map(r=>r.pct))*1.15;
+ const X=v=>pl+(v-xmin)/(xmax-xmin)*(W-pl-pr), Y=v=>H-pb-(v/ymax)*(H-pt-pb);
+ let pts=[];
+ rows.forEach((r,i)=>{const x1=r.min,x2=r.max||xmax;pts.push([x1,r.pct],[x2,r.pct])});
+ const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+ const ticks=[...new Set([base,...rows.flatMap(r=>[r.min,r.max].filter(Boolean))])].sort((a,b)=>a-b);
+ return `<svg viewBox="0 0 ${W} ${H}" class="w-full mt-2">
+ <line x1="${pl}" y1="${H-pb}" x2="${W-pr}" y2="${H-pb}" stroke="#94a3b8"/>
+ <line x1="${pl}" y1="${pt}" x2="${pl}" y2="${H-pb}" stroke="#94a3b8"/>
+ ${rows.map(r=>`<text x="${pl-4}" y="${Y(r.pct)+3}" font-size="9" text-anchor="end" fill="#64748b">${r.pct}%</text><line x1="${pl}" y1="${Y(r.pct)}" x2="${W-pr}" y2="${Y(r.pct)}" stroke="#e2e8f0" stroke-dasharray="2 3"/>`).join('')}
+ <path d="${path}" fill="none" stroke="#1e40af" stroke-width="2.5"/>
+ ${ticks.map(v=>`<text x="${X(v)}" y="${H-pb+12}" font-size="8.5" text-anchor="middle" fill="#64748b">${Math.round(v/1000)}k</text>`).join('')}
+ <line x1="${X(base)}" y1="${pt}" x2="${X(base)}" y2="${H-pb}" stroke="#d97706" stroke-dasharray="4 3"/>
+ <text x="${X(base)}" y="${pt-3}" font-size="9" text-anchor="middle" fill="#d97706" font-weight="bold">기준가 ${fmt(base)}</text>
+ <text x="${W-pr}" y="${H-2}" font-size="9" text-anchor="end" fill="#64748b">주가(원)</text></svg>
+ <div class="text-xs text-slate-500">가로축 주가, 세로축 지급률이에요. 주가가 구간 경계를 넘으면 지급률이 단계로 올라갑니다.</div>`;
+}
+
 function renderMemo(){
  document.getElementById('view').innerHTML=data.memos.map((m,i)=>`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
  <div class="flex justify-between"><b>${esc(m.title)}</b><button onclick="editMemo(${i})" class="text-sm text-blue-700 dark:text-blue-300">수정</button></div>
- <div class="whitespace-pre-wrap text-sm mt-1">${esc(m.body)}</div></div>`).join('')+
+ <div class="whitespace-pre-wrap text-sm mt-1">${esc(m.body)}</div>${/PSU/i.test(m.title)?psuChart(m.body):''}</div>`).join('')+
  `<button onclick="editMemo(-1)" class="w-full py-2 rounded-xl bg-white dark:bg-slate-800 shadow">+ 메모 추가</button>`;
 }
 
