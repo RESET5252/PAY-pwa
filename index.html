@@ -137,7 +137,7 @@ function psuChart(body){
  ${rows.map((r,i)=>`<div class="flex items-center gap-2 text-sm">
    <div class="w-12 text-right font-bold num">${r.pct}%</div>
    <div class="flex-1 h-6 rounded-md" style="background:${colors[i%colors.length]};width:${Math.round(r.pct/maxPct*100)}%"></div>
-   <div class="w-40 text-xs text-slate-500 num">${r.max?fmt(r.min)+' ~ '+fmt(r.max):fmt(r.min)+' 이하'}</div>
+   <div class="w-40 text-xs text-slate-500 num">${r.max?fmt(r.min)+' ~ '+fmt(r.max):fmt(r.min)+(i===0?' 이하':' 이상')}</div>
  </div>`).join('')}
  </div>`;
 }
