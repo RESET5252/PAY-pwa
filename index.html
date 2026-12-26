@@ -180,7 +180,7 @@ function saveEntry(i){
  if(i>=0)data.entries[i]=e;else data.entries.unshift(e);
  closeModal();save();
 }
-function moveEntry(i,d){const j=i+d;if(j<0||j>=data.entries.length)return;[data.entries[i],data.entries[j]]=[data.entries[j],data.entries[i]];openId=j;save()}
+function moveEntry(i,d){const j=i+d;if(j<0||j>=data.entries.length)return;[data.entries[i],data.entries[j]]=[data.entries[j],data.entries[i]];const r=remitData();r.entries=r.entries.map(v=>v===String(i)?String(j):v===String(j)?String(i):v);openId=j;save()}
 function delEntry(i){if(confirm('삭제할까요?')){data.entries.splice(i,1);openId=null;save()}}
 function editYear(){
  const y=yearFilter||new Date().getFullYear(), s=yearSet(y);
