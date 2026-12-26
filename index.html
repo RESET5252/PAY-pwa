@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>급여 장부</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3a5f">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<style>body{font-family:-apple-system,'Malgun Gothic',sans-serif} input,textarea,select{outline:none} .num{font-variant-numeric:tabular-nums}</style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
+<div class="max-w-3xl mx-auto px-3 pb-24">
+<header class="py-4 flex items-center justify-between">
+<h1 class="text-xl font-bold">💰 급여 장부</h1>
+<div class="flex gap-2">
+<button onclick="openSync()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 shadow text-sm">동기화</button>
+<button onclick="toggleDark()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 shadow text-sm">🌙</button>
+</div></header>
+<div class="flex gap-2 mb-3" id="tabs"></div>
+<div id="view"></div>
+</div>
+<button id="fab" onclick="addItem()" class="fixed bottom-5 right-5 w-14 h-14 rounded-full bg-blue-900 text-white text-2xl shadow-lg">+</button>
+<div id="modal" class="fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center z-50">
+<div class="bg-white dark:bg-slate-800 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4" id="modalBody"></div>
+</div>
+<script>
+const KEY='pay_data_v1', URLKEY='pay_script_url';
+let data=JSON.parse(localStorage.getItem(KEY)||'{"years":[],"entries":[],"tai":[],"memos":[]}');
+let tab='pay', yearFilter='all', openId=null;
+if(localStorage.getItem('pay_dark')==='1')document.documentElement.classList.add('dark');
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('pay_dark',document.documentElement.classList.contains('dark')?'1':'0')}
+const fmt=n=>Math.round(n||0).toLocaleString('ko-KR');
+const rd10=x=>Math.floor(x/10)*10, ru10=x=>Math.ceil(x/10)*10;
+function yearSet(y){return data.years.find(v=>v.year===y)||{year:y,total16:0,ratePension:0,rateHealth:0,rateCare:0,rateEmploy:0,ratePensionPrivate:0}}
+function calc(e){
+ const y=yearSet(e.year), gross=e.base+e.fixedOT+e.convert+e.holiday;
+ const local=rd10(e.incomeTax*0.1), tax=e.incomeTax+local;
+ const m=/^(\d+)월/.exec(e.label), month=m?+m[1]:12;
+ const src=yearSet(month>=4?e.year:e.year-1), hb=src.total16?src.total16/12:0;
+ const pension=e.applyPension?rd10(e.pensionBase*y.ratePension):0;
+ const health=e.applyHealth?rd10(hb*y.rateHealth):0;
+ const care=e.applyCare?rd10(hb*y.rateCare):0;
+ const priv=e.applyPrivate?ru10(e.privateBase*y.ratePensionPrivate)+(e.privateExtra||0):0;
+ const company=e.applyPrivate?ru10(e.privateBase*y.ratePensionPrivate):0;
+ const employBase=gross+e.other2+company;
+ const employ=e.applyEmploy?rd10(employBase*y.rateEmploy):0;
+ const ded=pension+health+e.healthExtra+care+e.careExtra+employ+e.meal+priv+e.yearEnd;
+ const net=e.fixedNet?e.fixedNet:gross-tax-ded;
+ return{gross,local,tax,hb,pension,health,care,priv,company,employBase,employ,ded,net,rate:gross?e.incomeTax/gross:0};
+}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function render(){
+ const tabs=[['pay','급여'],['tai','연봉·TAI'],['memo','메모']];
+ document.getElementById('tabs').innerHTML=tabs.map(([k,n])=>`<button onclick="tab='${k}';render()" class="flex-1 py-2 rounded-xl font-bold ${tab===k?'bg-blue-900 text-white':'bg-white dark:bg-slate-800 shadow'}">${n}</button>`).join('');
+ document.getElementById('fab').style.display=tab==='memo'?'none':'block';
+ if(tab==='pay')renderPay(); else if(tab==='tai')renderTai(); else renderMemo();
+}
+function renderPay(){
+ const years=[...new Set(data.entries.map(e=>e.year))].sort((a,b)=>b-a);
+ let h=`<div class="flex gap-1.5 flex-wrap mb-3"><button onclick="yearFilter='all';render()" class="px-3 py-1 rounded-full text-sm ${yearFilter==='all'?'bg-blue-900 text-white':'bg-white dark:bg-slate-800'}">전체</button>`+
+ years.map(y=>`<button onclick="yearFilter=${y};render()" class="px-3 py-1 rounded-full text-sm ${yearFilter===y?'bg-blue-900 text-white':'bg-white dark:bg-slate-800'}">${y}년</button>`).join('')+
+ `<button onclick="editYear()" class="px-3 py-1 rounded-full text-sm bg-amber-100 dark:bg-amber-900">연도설정</button></div>`;
+ if(!data.entries.length)h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl p-6 text-center">데이터가 없어요.<br>동기화에서 시트에서 불러오기를 눌러 주세요.</div>`;
+ for(const y of years){
+  if(yearFilter!=='all'&&yearFilter!==y)continue;
+  const list=data.entries.map((e,i)=>[e,i]).filter(([e])=>e.year===y);
+  const total=list.reduce((s,[e])=>s+calc(e).net,0);
+  h+=`<div class="flex justify-between items-baseline mt-4 mb-2"><h2 class="font-bold text-lg">${y}년</h2><div class="text-sm text-slate-500">실수령 합계 <b class="num text-blue-900 dark:text-blue-300">${fmt(total)}원</b></div></div>`;
+  for(const[e,i]of list){
+   const c=calc(e), open=openId===i;
+   h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
+   <div class="flex justify-between items-center cursor-pointer" onclick="openId=openId===${i}?null:${i};render()">
+    <div><b>${esc(e.label)}</b>${e.fixedNet?' <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700">고정값</span>':''}${e.memo?' <span class="text-xs">📝</span>':''}
+    <div class="text-xs text-slate-500 num">급여 ${fmt(c.gross)} · 세금 ${fmt(c.tax)} · 공제 ${fmt(c.ded)}</div></div>
+    <div class="text-right"><div class="font-bold num">${fmt(c.net)}원</div><div class="text-xs text-slate-400">${open?'▲':'▼'}</div></div></div>`;
+   if(open){
+    const rows=[['기준급·기타',e.base],['고정시간외수당',e.fixedOT],['전환급',e.convert],['휴일근로수당',e.holiday],['급여 합계',c.gross],['소득세',-e.incomeTax],['지방소득세',-c.local],['소득세율',(c.rate*100).toFixed(1)+'%'],['국민연금',-c.pension],['건강보험',-c.health],['건강보험료 추가',-e.healthExtra],['노인장기요양보험',-c.care],['장기요양 추가',-e.careExtra],['고용보험',-c.employ],['식대·후원금',-e.meal],['개인연금 납부',-c.priv],['연말정산 추징',-e.yearEnd],['공제 합계',-c.ded],['건강보험 보수월액',c.hb],['고용보험 보수월액',c.employBase],['기타소득2',e.other2],['개인연금 회사부담',c.company]];
+    h+=`<div class="mt-2 pt-2 border-t dark:border-slate-700 text-sm">`+rows.filter(([,v])=>v!==0).map(([n,v])=>`<div class="flex justify-between py-0.5"><span class="text-slate-500">${n}</span><span class="num">${typeof v==='string'?v:fmt(v)}</span></div>`).join('')+
+    (e.memo?`<div class="mt-2 p-2 rounded bg-amber-50 dark:bg-slate-700 whitespace-pre-wrap text-sm">${esc(e.memo)}</div>`:'')+
+    `<div class="flex gap-2 mt-3"><button onclick="editEntry(${i})" class="flex-1 py-2 rounded-lg bg-blue-900 text-white">수정</button><button onclick="delEntry(${i})" class="px-4 py-2 rounded-lg bg-red-100 text-red-700">삭제</button></div></div>`;
+   }
+   h+=`</div>`;
+  }
+ }
+ document.getElementById('view').innerHTML=h;
+}
+function taiCalc(t){
+ const contract=(t.base+t.fixedOT+t.convert)?(t.base+t.fixedOT+t.convert)*12:(t.holidayBonus?t.holidayBonus*20:0);
+ const tai=(contract+t.perfBonus)*t.grade*t.payRate;
+ return{contract,tai,ratio:tai?t.psNet/tai:0,hourly:contract?contract/(12*(240+14*1.5)):0};
+}
+function renderTai(){
+ const list=[...data.tai].sort((a,b)=>b.year-a.year);
+ let h='';
+ for(const t of list){
+  const i=data.tai.indexOf(t),c=taiCalc(t);
+  const prev=data.tai.find(v=>v.year===t.year-1), pc=prev?taiCalc(prev).contract:0;
+  const growth=pc?(c.contract-pc)/pc*100:null;
+  h+=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
+  <div class="flex justify-between"><b class="text-lg">${t.year}년</b><button onclick="editTai(${i})" class="text-sm text-blue-700 dark:text-blue-300">수정</button></div>
+  <div class="grid grid-cols-2 gap-x-4 text-sm mt-1">
+  <div class="flex justify-between"><span class="text-slate-500">연봉 계약서</span><b class="num">${fmt(c.contract)}</b></div>
+  <div class="flex justify-between"><span class="text-slate-500">TAI 합계</span><b class="num">${fmt(c.tai)}</b></div>
+  <div class="flex justify-between"><span class="text-slate-500">PS 실수령액</span><span class="num">${fmt(t.psNet)}</span></div>
+  <div class="flex justify-between"><span class="text-slate-500">PS 비율</span><span class="num">${(c.ratio*100).toFixed(1)}%</span></div>
+  <div class="flex justify-between"><span class="text-slate-500">고과 / 지급율</span><span class="num">${t.grade} / ${(t.payRate*100).toFixed(0)}%</span></div>
+  <div class="flex justify-between"><span class="text-slate-500">업무성과급</span><span class="num">${fmt(t.perfBonus)}</span></div>
+  <div class="flex justify-between"><span class="text-slate-500">연봉상승률</span><span class="num">${growth===null?'-':growth.toFixed(1)+'%'}</span></div>
+  <div class="flex justify-between"><span class="text-slate-500">시급</span><span class="num">${fmt(c.hourly)}</span></div>
+  </div></div>`;
+ }
+ document.getElementById('view').innerHTML=h||'<div class="bg-white dark:bg-slate-800 rounded-2xl p-6 text-center">데이터가 없어요.</div>';
+}
+function renderMemo(){
+ document.getElementById('view').innerHTML=data.memos.map((m,i)=>`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm mb-2 p-3">
+ <div class="flex justify-between"><b>${esc(m.title)}</b><button onclick="editMemo(${i})" class="text-sm text-blue-700 dark:text-blue-300">수정</button></div>
+ <div class="whitespace-pre-wrap text-sm mt-1">${esc(m.body)}</div></div>`).join('')+
+ `<button onclick="editMemo(-1)" class="w-full py-2 rounded-xl bg-white dark:bg-slate-800 shadow">+ 메모 추가</button>`;
+}
+function showModal(h){const m=document.getElementById('modal');document.getElementById('modalBody').innerHTML=h;m.classList.remove('hidden');m.classList.add('flex')}
+function closeModal(){const m=document.getElementById('modal');m.classList.add('hidden');m.classList.remove('flex')}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+const F=(id,label,val,type='number')=>`<label class="block text-sm mb-2"><span class="text-slate-500">${label}</span><input id="f_${id}" type="${type}" value="${esc(val)}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`;
+const val=id=>document.getElementById('f_'+id).value;
+const num=id=>parseFloat(String(val(id)).replace(/,/g,''))||0;
+function editEntry(i){
+ const e=i>=0?data.entries[i]:{year:new Date().getFullYear(),label:'',base:0,fixedOT:0,convert:0,holiday:0,incomeTax:0,healthExtra:0,careExtra:0,meal:13000,other2:0,pensionBase:0,privateBase:0,privateExtra:0,yearEnd:0,applyPension:1,applyHealth:1,applyCare:1,applyEmploy:1,applyPrivate:1,fixedNet:0,memo:''};
+ showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'급여 수정':'급여 추가'}</h3>
+ <div class="grid grid-cols-2 gap-2">${F('year','연도',e.year)}${F('label','항목 (예: 12월, PS)',e.label,'text')}
+ ${F('base','기준급·기타',e.base)}${F('fixedOT','고정시간외수당',e.fixedOT)}${F('convert','전환급',e.convert)}${F('holiday','휴일근로수당',e.holiday)}
+ ${F('incomeTax','소득세',e.incomeTax)}${F('meal','식대·후원금',e.meal)}${F('healthExtra','건강보험료 추가',e.healthExtra)}${F('careExtra','장기요양 추가',e.careExtra)}
+ ${F('other2','기타소득2',e.other2)}${F('yearEnd','연말정산 추징',e.yearEnd)}${F('pensionBase','국민연금 기준소득월액',e.pensionBase)}${F('privateBase','개인연금 기준소득월액',e.privateBase)}
+ ${F('privateExtra','개인연금 추가납부',e.privateExtra||0)}${F('fixedNet','고정 실수령액 (0이면 자동계산)',e.fixedNet||0)}</div>
+ <div class="flex flex-wrap gap-3 text-sm my-2">${[['applyPension','국민연금'],['applyHealth','건강보험'],['applyCare','장기요양'],['applyEmploy','고용보험'],['applyPrivate','개인연금']].map(([k,n])=>`<label><input type="checkbox" id="f_${k}" ${e[k]?'checked':''}> ${n}</label>`).join('')}</div>
+ <label class="block text-sm mb-3"><span class="text-slate-500">메모</span><textarea id="f_memo" rows="3" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(e.memo)}</textarea></label>
+ <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
+ <button onclick="saveEntry(${i})" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">저장</button></div>`);
+}
+function saveEntry(i){
+ const e={year:num('year'),label:val('label'),base:num('base'),fixedOT:num('fixedOT'),convert:num('convert'),holiday:num('holiday'),incomeTax:num('incomeTax'),meal:num('meal'),healthExtra:num('healthExtra'),careExtra:num('careExtra'),other2:num('other2'),yearEnd:num('yearEnd'),pensionBase:num('pensionBase'),privateBase:num('privateBase'),privateExtra:num('privateExtra'),fixedNet:num('fixedNet'),memo:val('memo')};
+ for(const k of['applyPension','applyHealth','applyCare','applyEmploy','applyPrivate'])e[k]=document.getElementById('f_'+k).checked?1:0;
+ if(i>=0)data.entries[i]=e;else data.entries.unshift(e);
+ closeModal();save();
+}
+function delEntry(i){if(confirm('삭제할까요?')){data.entries.splice(i,1);openId=null;save()}}
+function editYear(){
+ const y=yearFilter==='all'?new Date().getFullYear():yearFilter, s=yearSet(y);
+ showModal(`<h3 class="font-bold text-lg mb-3">연도 설정</h3>
+ ${F('year','연도',y)}${F('total16','원천징수 16번 금액',s.total16)}
+ <div class="grid grid-cols-2 gap-2">${F('ratePension','국민연금율 %',s.ratePension*100)}${F('rateHealth','건강보험율 %',s.rateHealth*100)}${F('rateCare','장기요양율 %',s.rateCare*100)}${F('rateEmploy','고용보험율 %',s.rateEmploy*100)}${F('ratePensionPrivate','개인연금율 %',s.ratePensionPrivate*100)}</div>
+ <p class="text-xs text-slate-500 mb-3">건강보험 보수월액은 4월부터 그해 설정의 16번 금액÷12, 1~3월은 전년도 설정 값을 씁니다.</p>
+ <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
+ <button onclick="saveYear()" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">저장</button></div>`);
+}
+function saveYear(){
+ const s={year:num('year'),total16:num('total16'),ratePension:num('ratePension')/100,rateHealth:num('rateHealth')/100,rateCare:num('rateCare')/100,rateEmploy:num('rateEmploy')/100,ratePensionPrivate:num('ratePensionPrivate')/100};
+ const i=data.years.findIndex(v=>v.year===s.year); if(i>=0)data.years[i]=s;else data.years.push(s);
+ closeModal();save();
+}
+function editTai(i){
+ const t=i>=0?data.tai[i]:{year:new Date().getFullYear(),psNet:0,grade:1,payRate:0,perfBonus:0,base:0,fixedOT:0,convert:0,holidayBonus:0};
+ showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'TAI 수정':'TAI 추가'}</h3><div class="grid grid-cols-2 gap-2">
+ ${F('year','연도',t.year)}${F('psNet','PS 실수령액',t.psNet)}${F('grade','고과',t.grade)}${F('payRate','지급율 %',t.payRate*100)}
+ ${F('perfBonus','업무성과급',t.perfBonus)}${F('base','기준급',t.base)}${F('fixedOT','고정시간외',t.fixedOT)}${F('convert','전환급',t.convert)}${F('holidayBonus','명절상여(옛 방식)',t.holidayBonus)}</div>
+ <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
+ ${i>=0?`<button onclick="if(confirm('삭제할까요?')){data.tai.splice(${i},1);closeModal();save()}" class="px-4 py-2 rounded-lg bg-red-100 text-red-700">삭제</button>`:''}
+ <button onclick="saveTai(${i})" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">저장</button></div>`);
+}
+function saveTai(i){
+ const t={year:num('year'),psNet:num('psNet'),grade:num('grade'),payRate:num('payRate')/100,perfBonus:num('perfBonus'),base:num('base'),fixedOT:num('fixedOT'),convert:num('convert'),holidayBonus:num('holidayBonus')};
+ if(i>=0)data.tai[i]=t;else data.tai.unshift(t); closeModal();save();
+}
+function editMemo(i){
+ const m=i>=0?data.memos[i]:{title:'',body:''};
+ showModal(`<h3 class="font-bold text-lg mb-3">메모</h3>${F('title','제목',m.title,'text')}
+ <label class="block text-sm mb-3"><span class="text-slate-500">내용</span><textarea id="f_body" rows="10" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(m.body)}</textarea></label>
+ <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
+ ${i>=0?`<button onclick="if(confirm('삭제할까요?')){data.memos.splice(${i},1);closeModal();save()}" class="px-4 py-2 rounded-lg bg-red-100 text-red-700">삭제</button>`:''}
+ <button onclick="saveMemo(${i})" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">저장</button></div>`);
+}
+function saveMemo(i){const m={title:val('title'),body:val('body')};if(i>=0)data.memos[i]=m;else data.memos.push(m);closeModal();save()}
+function addItem(){if(tab==='pay')editEntry(-1);else if(tab==='tai')editTai(-1)}
+const SCRIPT_CODE=`function doGet(){return out(readAll())}
+function doPost(e){var d=JSON.parse(e.postData.contents);writeAll(d);return out({ok:true})}
+function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+function sheet(n){var ss=SpreadsheetApp.getActiveSpreadsheet();return ss.getSheetByName(n)||ss.insertSheet(n)}
+function rows(n){var s=sheet(n),v=s.getDataRange().getValues();if(v.length<2)return[];var h=v[0];return v.slice(1).filter(function(r){return r.join('')!==''}).map(function(r){var o={};h.forEach(function(k,i){o[k]=r[i]});return o})}
+function num(v){return Number(v)||0}
+function readAll(){
+ var entries=rows('급여').map(function(r){return{year:num(r['연도']),label:String(r['항목']),base:num(r['기준급기타']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holiday:num(r['휴일근로']),incomeTax:num(r['소득세']),healthExtra:num(r['건강보험추가']),careExtra:num(r['장기요양추가']),meal:num(r['식대후원금']),other2:num(r['기타소득2']),pensionBase:num(r['국민연금기준']),privateBase:num(r['개인연금기준']),privateExtra:num(r['개인연금추가']),yearEnd:num(r['연말정산추징']),applyPension:num(r['연금적용']),applyHealth:num(r['건보적용']),applyCare:num(r['장기적용']),applyEmploy:num(r['고용적용']),applyPrivate:num(r['개인연금적용']),fixedNet:num(r['고정실수령액']),memo:String(r['메모']||'')}});
+ var years=rows('연도설정').map(function(r){return{year:num(r['연도']),total16:num(r['원천16']),ratePension:num(r['국민연금율']),rateHealth:num(r['건강보험율']),rateCare:num(r['장기요양율']),rateEmploy:num(r['고용보험율']),ratePensionPrivate:num(r['개인연금율'])}});
+ var tai=rows('TAI').map(function(r){return{year:num(r['연도']),psNet:num(r['PS실수령액']),grade:num(r['고과']),payRate:num(r['지급율']),perfBonus:num(r['업무성과급']),base:num(r['기준급']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holidayBonus:num(r['명절상여'])}});
+ var memos=rows('메모').map(function(r){return{title:String(r['제목']),body:String(r['내용']||'')}});
+ return{years:years,entries:entries,tai:tai,memos:memos};
+}
+function writeTab(n,h,vals){var s=sheet(n);s.clearContents();var all=[h].concat(vals);s.getRange(1,1,all.length,h.length).setValues(all)}
+function writeAll(d){
+ writeTab('급여',['연도','항목','기준급기타','고정시간외','전환급','휴일근로','소득세','건강보험추가','장기요양추가','식대후원금','기타소득2','국민연금기준','개인연금기준','개인연금추가','연말정산추징','연금적용','건보적용','장기적용','고용적용','개인연금적용','고정실수령액','메모'],d.entries.map(function(e){return[e.year,e.label,e.base,e.fixedOT,e.convert,e.holiday,e.incomeTax,e.healthExtra,e.careExtra,e.meal,e.other2,e.pensionBase,e.privateBase,e.privateExtra||0,e.yearEnd,e.applyPension,e.applyHealth,e.applyCare,e.applyEmploy,e.applyPrivate,e.fixedNet||0,e.memo||'']}));
+ writeTab('연도설정',['연도','원천16','국민연금율','건강보험율','장기요양율','고용보험율','개인연금율'],d.years.map(function(y){return[y.year,y.total16,y.ratePension,y.rateHealth,y.rateCare,y.rateEmploy,y.ratePensionPrivate]}));
+ writeTab('TAI',['연도','PS실수령액','고과','지급율','업무성과급','기준급','고정시간외','전환급','명절상여'],d.tai.map(function(t){return[t.year,t.psNet,t.grade,t.payRate,t.perfBonus,t.base,t.fixedOT,t.convert,t.holidayBonus]}));
+ writeTab('메모',['제목','내용'],d.memos.map(function(m){return[m.title,m.body]}));
+}`;
+function openSync(){
+ showModal(`<h3 class="font-bold text-lg mb-3">시트 동기화</h3>
+ <label class="block text-sm mb-2"><span class="text-slate-500">Apps Script 웹 앱 주소</span>
+ <input id="f_url" value="${esc(localStorage.getItem(URLKEY)||'')}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 text-xs"></label>
+ <div class="flex gap-2 mb-3">
+ <button onclick="syncLoad()" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">시트에서 불러오기</button>
+ <button onclick="syncSave()" class="flex-1 py-2 rounded-lg bg-emerald-700 text-white font-bold">시트에 반영</button></div>
+ <p id="syncMsg" class="text-sm text-slate-500 mb-3"></p>
+ <button onclick="navigator.clipboard.writeText(SCRIPT_CODE);document.getElementById('syncMsg').textContent='Apps Script 코드를 복사했어요.'" class="w-full py-2 rounded-lg bg-slate-200 dark:bg-slate-700 mb-2">Apps Script 코드 복사</button>
+ <div class="flex gap-2">
+ <button onclick="exportJson()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">JSON 백업</button>
+ <label class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 text-center cursor-pointer">JSON 가져오기<input type="file" accept=".json" class="hidden" onchange="importJson(this)"></label></div>
+ <button onclick="closeModal()" class="w-full py-2 rounded-lg mt-3 bg-slate-100 dark:bg-slate-700">닫기</button>`);
+}
+function syncUrl(){const u=val('url').trim();localStorage.setItem(URLKEY,u);return u}
+async function syncLoad(){
+ const u=syncUrl(),msg=document.getElementById('syncMsg');msg.textContent='불러오는 중…';
+ try{const r=await fetch(u);const d=await r.json();if(!d.entries)throw 0;data=d;save();msg.textContent='불러왔어요. 급여 '+d.entries.length+'건';}
+ catch(e){msg.textContent='실패했어요. 주소와 배포 설정을 확인해 주세요.'}
+}
+async function syncSave(){
+ const u=syncUrl(),msg=document.getElementById('syncMsg');msg.textContent='반영 중…';
+ try{await fetch(u,{method:'POST',body:JSON.stringify(data)});msg.textContent='시트에 반영했어요.';}
+ catch(e){msg.textContent='실패했어요. 주소와 배포 설정을 확인해 주세요.'}
+}
+function exportJson(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download='급여장부-백업.json';a.click();
+}
+function importJson(inp){
+ const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{data=JSON.parse(r.result);save();closeModal()}catch(e){alert('파일을 읽지 못했어요')}};r.readAsText(f);
+}
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
