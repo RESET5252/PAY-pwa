@@ -130,7 +130,13 @@ function remitData(){if(!data.remit)data.remit={entries:[],safe:0,balance:0,card
 function remitSalary(r){return r.entries.reduce((sum,i)=>{const e=data.entries[+i];return sum+(e?calc(e).net:0)},0)}
 function renderRemit(){
  const r=remitData();
- const opts=data.entries.map((e,i)=>[e,i]).filter(([e])=>calc(e).net>0).slice(0,14);
+ const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+2,1);
+ let lastDate=null;
+ const opts=data.entries.map((e,i)=>{
+  const m=/^(\d+)월/.exec(e.label);
+  if(m)lastDate=new Date(e.year,+m[1]-1,1);
+  return[e,i,lastDate];
+ }).filter(([e,i,d])=>calc(e).net>0&&d&&d>=from&&d<to);
  const salary=remitSalary(r);
  const total=(salary+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);
  const inp=(k,label)=>`<label class="flex justify-between items-center py-2 border-b dark:border-slate-700 text-sm"><span class="text-slate-500">${label}</span><input value="${Number(r[k]).toLocaleString('ko-KR')}" inputmode="numeric" oninput="fmtInput(this);remitSet('${k}',this.value)" class="w-36 text-right px-2 py-1.5 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`;
