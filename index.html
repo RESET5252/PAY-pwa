@@ -55,7 +55,7 @@ function calc(e){
 }
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function render(){
- const tabs=[['pay','급여'],['tai','TAI'],['remit','송금'],['memo','메모']];
+ const tabs=[['pay','급여'],['tai','OPI'],['remit','송금'],['memo','메모']];
  document.getElementById('tabs').innerHTML=tabs.map(([k,n])=>`<button onclick="tab='${k}';render()" class="flex-1 py-2 rounded-xl font-bold ${tab===k?'bg-blue-900 text-white':'bg-white dark:bg-slate-800 shadow'}">${n}</button>`).join('');
  document.getElementById('fab').style.display=(tab==='memo'||tab==='remit')?'none':'block';
  if(tab==='pay')renderPay(); else if(tab==='tai')renderTai(); else if(tab==='remit')renderRemit(); else renderMemo();
@@ -109,8 +109,8 @@ function renderTai(){
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 text-[15px] mt-1">
   <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">연봉 계약서</span><b class="num">${fmt(c.contract)}</b></div>
   <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">TAI 합계</span><b class="num">${fmt(c.tai)}</b></div>
-  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">PS 실수령액</span><span class="num">${fmt(t.psNet)}</span></div>
-  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">PS 비율</span><span class="num">${(c.ratio*100).toFixed(1)}%</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">OPI 실수령액</span><span class="num">${fmt(t.psNet)}</span></div>
+  <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">OPI 비율</span><span class="num">${(c.ratio*100).toFixed(1)}%</span></div>
   <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">고과 / 지급율</span><span class="num">${(+t.grade).toFixed(1)} / ${(+(t.payRate*100).toFixed(2)).toFixed(0)}%</span></div>
   <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">업무성과급</span><span class="num">${fmt(t.perfBonus)}</span></div>
   <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-700"><span class="text-slate-500">연봉상승률</span><span class="num">${growth===null?'-':growth.toFixed(1)+'%'}</span></div>
@@ -185,7 +185,7 @@ const num=id=>parseFloat(String(val(id)).replace(/,/g,''))||0;
 function editEntry(i){
  const e=i>=0?data.entries[i]:{year:new Date().getFullYear(),label:'',base:0,fixedOT:0,convert:0,holiday:0,incomeTax:0,healthExtra:0,careExtra:0,meal:13000,other2:0,pensionBase:0,privateBase:0,privateExtra:0,yearEnd:0,applyPension:1,applyHealth:1,applyCare:1,applyEmploy:1,applyPrivate:1,fixedNet:0,memo:''};
  showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'급여 수정':'급여 추가'}</h3>
- <div class="grid grid-cols-2 gap-2">${F('year','연도',e.year)}${F('label','항목 (예: 12월, PS)',e.label,'text')}
+ <div class="grid grid-cols-2 gap-2">${F('year','연도',e.year)}${F('label','항목 (예: 12월, OPI)',e.label,'text')}
  ${F('base','기준급·기타',e.base)}${F('fixedOT','고정시간외수당',e.fixedOT)}${F('convert','전환급',e.convert)}${F('holiday','휴일근로수당',e.holiday)}
  ${F('incomeTax','소득세',e.incomeTax)}${F('meal','식대·후원금',e.meal)}${F('healthExtra','건강보험료 추가',e.healthExtra)}${F('careExtra','장기요양 추가',e.careExtra)}
  ${F('other2','기타소득2',e.other2)}${F('yearEnd','연말정산 추징',e.yearEnd)}${F('pensionBase','국민연금 기준소득월액',e.pensionBase)}${F('privateBase','개인연금 기준소득월액',e.privateBase)}
@@ -221,8 +221,8 @@ function saveYear(){
 }
 function editTai(i){
  const t=i>=0?data.tai[i]:{year:new Date().getFullYear(),psNet:0,grade:1,payRate:0,perfBonus:0,base:0,fixedOT:0,convert:0,holidayBonus:0};
- showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'TAI 수정':'TAI 추가'}</h3><div class="grid grid-cols-2 gap-2">
- ${F('year','연도',t.year)}${F('psNet','PS 실수령액',t.psNet)}${F('grade','고과',t.grade)}${F('payRate','지급율 %',+(t.payRate*100).toFixed(2))}
+ showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'OPI 수정':'OPI 추가'}</h3><div class="grid grid-cols-2 gap-2">
+ ${F('year','연도',t.year)}${F('psNet','OPI 실수령액',t.psNet)}${F('grade','고과',t.grade)}${F('payRate','지급율 %',+(t.payRate*100).toFixed(2))}
  ${F('perfBonus','업무성과급',t.perfBonus)}${F('base','기준급',t.base)}${F('fixedOT','고정시간외',t.fixedOT)}${F('convert','전환급',t.convert)}${F('holidayBonus','명절상여(옛 방식)',t.holidayBonus)}</div>
  <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700">취소</button>
  ${i>=0?`<button onclick="if(confirm('삭제할까요?')){data.tai.splice(${i},1);closeModal();save()}" class="px-4 py-2 rounded-lg bg-red-100 text-red-700">삭제</button>`:''}
@@ -243,7 +243,7 @@ function editMemo(i){
 function saveMemo(i){const m={title:val('title'),body:val('body')};if(i>=0)data.memos[i]=m;else data.memos.push(m);closeModal();save()}
 function addItem(){if(tab==='pay')editEntry(-1);else if(tab==='tai')editTai(-1)}
 const SCRIPT_CODE=`function doGet(){return out(readAll())}
-function doPost(e){var d=JSON.parse(e.postData.contents);writeAll(d);var ss=SpreadsheetApp.getActiveSpreadsheet();var fm=[['급여','C2:O200','#,##0'],['급여','U2:U200','#,##0'],['연도설정','B2:B50','#,##0'],['연도설정','C2:G50','0.0000%'],['TAI','B2:B50','#,##0'],['TAI','C2:C50','0.0'],['TAI','D2:D50','0%'],['TAI','E2:I50','#,##0'],['송금','B2:H10','#,##0']];fm.forEach(function(f){var sh=ss.getSheetByName(f[0]);if(sh)sh.getRange(f[1]).setNumberFormat(f[2])});var bg=[['급여','A2:O200'],['급여','U2:V200'],['연도설정','A2:G50'],['TAI','A2:I50'],['송금','B2:I10'],['메모','A2:B50']];bg.forEach(function(f){var sh=ss.getSheetByName(f[0]);if(sh)sh.getRange(f[1]).setBackground('#fff9d9')});return out({ok:true})}
+function doPost(e){var d=JSON.parse(e.postData.contents);writeAll(d);var ss=SpreadsheetApp.getActiveSpreadsheet();var fm=[['급여','C2:O200','#,##0'],['급여','U2:U200','#,##0'],['연도설정','B2:B50','#,##0'],['연도설정','C2:G50','0.0000%'],['OPI','B2:B50','#,##0'],['OPI','C2:C50','0.0'],['OPI','D2:D50','0%'],['OPI','E2:I50','#,##0'],['송금','B2:H10','#,##0']];fm.forEach(function(f){var sh=ss.getSheetByName(f[0]);if(sh)sh.getRange(f[1]).setNumberFormat(f[2])});var bg=[['급여','A2:O200'],['급여','U2:V200'],['연도설정','A2:G50'],['OPI','A2:I50'],['송금','B2:I10'],['메모','A2:B50']];bg.forEach(function(f){var sh=ss.getSheetByName(f[0]);if(sh)sh.getRange(f[1]).setBackground('#fff9d9')});return out({ok:true})}
 function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
 function sheet(n){var ss=SpreadsheetApp.getActiveSpreadsheet();return ss.getSheetByName(n)||ss.insertSheet(n)}
 function rows(n){var s=sheet(n),v=s.getDataRange().getValues();if(v.length<2)return[];var h=v[0];return v.slice(1).filter(function(r){return r.join('')!==''}).map(function(r){var o={};h.forEach(function(k,i){o[k]=r[i]});return o})}
@@ -251,7 +251,7 @@ function num(v){return Number(v)||0}
 function readAll(){
  var entries=rows('급여').map(function(r){return{year:num(r['연도']),label:String(r['항목']),base:num(r['기준급기타']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holiday:num(r['휴일근로']),incomeTax:num(r['소득세']),healthExtra:num(r['건강보험추가']),careExtra:num(r['장기요양추가']),meal:num(r['식대후원금']),other2:num(r['기타소득2']),pensionBase:num(r['국민연금기준']),privateBase:num(r['개인연금기준']),privateExtra:num(r['개인연금추가']),yearEnd:num(r['연말정산추징']),applyPension:num(r['연금적용']),applyHealth:num(r['건보적용']),applyCare:num(r['장기적용']),applyEmploy:num(r['고용적용']),applyPrivate:num(r['개인연금적용']),fixedNet:num(r['고정실수령액']),memo:String(r['메모']||'')}});
  var years=rows('연도설정').map(function(r){return{year:num(r['연도']),total16:num(r['원천16']),ratePension:num(r['국민연금율']),rateHealth:num(r['건강보험율']),rateCare:num(r['장기요양율']),rateEmploy:num(r['고용보험율']),ratePensionPrivate:num(r['개인연금율'])}});
- var tai=rows('TAI').map(function(r){return{year:num(r['연도']),psNet:num(r['PS실수령액']),grade:num(r['고과']),payRate:num(r['지급율']),perfBonus:num(r['업무성과급']),base:num(r['기준급']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holidayBonus:num(r['명절상여'])}});
+ var tai=rows('OPI').map(function(r){return{year:num(r['연도']),psNet:num(r['OPI실수령액']||r['OPI실수령액']),grade:num(r['고과']),payRate:num(r['지급율']),perfBonus:num(r['업무성과급']),base:num(r['기준급']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holidayBonus:num(r['명절상여'])}});
  var memos=rows('메모').map(function(r){return{title:String(r['제목']),body:String(r['내용']||'')}});
  var rr=rows('송금')[0]||{};var remit={entries:String(rr['항목']||'').split(',').filter(Boolean),safe:num(rr['세이프박스']),balance:num(rr['계좌잔액']),card:num(rr['카드결제액']),extra:num(rr['추가지출']),kakao:num(rr['카카오뱅크']),gift:num(rr['증여금']),allowance:num(rr['용돈']),memo:String(rr['메모']||'')};return{years:years,entries:entries,tai:tai,memos:memos,remit:remit};
 }
@@ -259,7 +259,7 @@ function writeTab(n,h,vals){var s=sheet(n);s.clearContents();var all=[h].concat(
 function writeAll(d){
  writeTab('급여',['연도','항목','기준급기타','고정시간외','전환급','휴일근로','소득세','건강보험추가','장기요양추가','식대후원금','기타소득2','국민연금기준','개인연금기준','개인연금추가','연말정산추징','연금적용','건보적용','장기적용','고용적용','개인연금적용','고정실수령액','메모'],d.entries.map(function(e){return[e.year,e.label,e.base,e.fixedOT,e.convert,e.holiday,e.incomeTax,e.healthExtra,e.careExtra,e.meal,e.other2,e.pensionBase,e.privateBase,e.privateExtra||0,e.yearEnd,e.applyPension,e.applyHealth,e.applyCare,e.applyEmploy,e.applyPrivate,e.fixedNet||0,e.memo||'']}));
  writeTab('연도설정',['연도','원천16','국민연금율','건강보험율','장기요양율','고용보험율','개인연금율'],d.years.map(function(y){return[y.year,y.total16,y.ratePension,y.rateHealth,y.rateCare,y.rateEmploy,y.ratePensionPrivate]}));
- writeTab('TAI',['연도','PS실수령액','고과','지급율','업무성과급','기준급','고정시간외','전환급','명절상여'],d.tai.map(function(t){return[t.year,t.psNet,t.grade,t.payRate,t.perfBonus,t.base,t.fixedOT,t.convert,t.holidayBonus]}));
+ writeTab('OPI',['연도','OPI실수령액','고과','지급율','업무성과급','기준급','고정시간외','전환급','명절상여'],d.tai.map(function(t){return[t.year,t.psNet,t.grade,t.payRate,t.perfBonus,t.base,t.fixedOT,t.convert,t.holidayBonus]}));
  writeTab('메모',['제목','내용'],d.memos.map(function(m){return[m.title,m.body]}));var r=d.remit||{};writeTab('송금',['항목','세이프박스','계좌잔액','카드결제액','추가지출','카카오뱅크','증여금','용돈','메모'],[[(r.entries||[]).join(','),r.safe||0,r.balance||0,r.card||0,r.extra||0,r.kakao||0,r.gift||0,r.allowance||0,r.memo||'']]);
 }`;
 function openSync(){
