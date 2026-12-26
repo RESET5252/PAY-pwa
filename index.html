@@ -172,7 +172,7 @@ function renderRemit(){
  <div class="text-xs text-slate-400 mt-3 mb-1">정기 지출</div>
  ${inp('kakao','카카오뱅크')}${inp('gift','증여금')}${inp('allowance','용돈')}
  <div class="mt-4 p-4 rounded-2xl bg-blue-900 text-white text-center"><div class="text-sm opacity-80">송금액</div><div id="remitTotal" class="text-3xl font-bold num">${fmt(total)}원</div></div>
- <label class="block text-sm mt-3"><span class="text-slate-500">메모 (다음달 참고)</span>
+ <label class="block text-sm mt-3"><span class="text-slate-500">메모</span>
  <textarea rows="3" oninput="remitMemo(this.value)" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(r.memo||'')}</textarea></label>
  <p class="text-xs text-slate-500 mt-2">입력값은 이 기기에 저장되고, 동기화에서 시트에 반영하면 함께 저장돼요.</p></div>`;
 }
