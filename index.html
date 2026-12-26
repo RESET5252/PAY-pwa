@@ -150,8 +150,11 @@ function renderRemit(){
  <div class="text-xs text-slate-400 mt-3 mb-1">정기 지출</div>
  ${inp('kakao','카카오뱅크')}${inp('gift','증여금')}${inp('allowance','용돈')}
  <div class="mt-4 p-4 rounded-2xl bg-blue-900 text-white text-center"><div class="text-sm opacity-80">송금액</div><div id="remitTotal" class="text-3xl font-bold num">${fmt(total)}원</div></div>
+ <label class="block text-sm mt-3"><span class="text-slate-500">메모 (다음달 참고)</span>
+ <textarea rows="3" oninput="remitMemo(this.value)" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(r.memo||'')}</textarea></label>
  <p class="text-xs text-slate-500 mt-2">입력값은 이 기기에 저장되고, 동기화에서 시트에 반영하면 함께 저장돼요.</p></div>`;
 }
+function remitMemo(v){const r=remitData();r.memo=v;localStorage.setItem(KEY,JSON.stringify(data))}
 function remitToggle(i,on){const r=remitData();const k=String(i);r.entries=on?[...new Set([...r.entries,k])]:r.entries.filter(v=>v!==k);localStorage.setItem(KEY,JSON.stringify(data));renderRemit()}
 function remitSet(k,v){const r=remitData();r[k]=parseFloat(String(v).replace(/,/g,''))||0;localStorage.setItem(KEY,JSON.stringify(data));const total=(remitSalary(r)+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);const el=document.getElementById('remitTotal');if(el)el.textContent=fmt(total)+'원'}
 function showModal(h){const m=document.getElementById('modal');document.getElementById('modalBody').innerHTML=h;m.classList.remove('hidden');m.classList.add('flex')}
@@ -232,14 +235,14 @@ function readAll(){
  var years=rows('연도설정').map(function(r){return{year:num(r['연도']),total16:num(r['원천16']),ratePension:num(r['국민연금율']),rateHealth:num(r['건강보험율']),rateCare:num(r['장기요양율']),rateEmploy:num(r['고용보험율']),ratePensionPrivate:num(r['개인연금율'])}});
  var tai=rows('TAI').map(function(r){return{year:num(r['연도']),psNet:num(r['PS실수령액']),grade:num(r['고과']),payRate:num(r['지급율']),perfBonus:num(r['업무성과급']),base:num(r['기준급']),fixedOT:num(r['고정시간외']),convert:num(r['전환급']),holidayBonus:num(r['명절상여'])}});
  var memos=rows('메모').map(function(r){return{title:String(r['제목']),body:String(r['내용']||'')}});
- var rr=rows('송금')[0]||{};var remit={entries:String(rr['항목']||'').split(',').filter(Boolean),safe:num(rr['세이프박스']),balance:num(rr['계좌잔액']),card:num(rr['카드결제액']),extra:num(rr['추가지출']),kakao:num(rr['카카오뱅크']),gift:num(rr['증여금']),allowance:num(rr['용돈'])};return{years:years,entries:entries,tai:tai,memos:memos,remit:remit};
+ var rr=rows('송금')[0]||{};var remit={entries:String(rr['항목']||'').split(',').filter(Boolean),safe:num(rr['세이프박스']),balance:num(rr['계좌잔액']),card:num(rr['카드결제액']),extra:num(rr['추가지출']),kakao:num(rr['카카오뱅크']),gift:num(rr['증여금']),allowance:num(rr['용돈']),memo:String(rr['메모']||'')};return{years:years,entries:entries,tai:tai,memos:memos,remit:remit};
 }
 function writeTab(n,h,vals){var s=sheet(n);s.clearContents();var all=[h].concat(vals);s.getRange(1,1,all.length,h.length).setValues(all)}
 function writeAll(d){
  writeTab('급여',['연도','항목','기준급기타','고정시간외','전환급','휴일근로','소득세','건강보험추가','장기요양추가','식대후원금','기타소득2','국민연금기준','개인연금기준','개인연금추가','연말정산추징','연금적용','건보적용','장기적용','고용적용','개인연금적용','고정실수령액','메모'],d.entries.map(function(e){return[e.year,e.label,e.base,e.fixedOT,e.convert,e.holiday,e.incomeTax,e.healthExtra,e.careExtra,e.meal,e.other2,e.pensionBase,e.privateBase,e.privateExtra||0,e.yearEnd,e.applyPension,e.applyHealth,e.applyCare,e.applyEmploy,e.applyPrivate,e.fixedNet||0,e.memo||'']}));
  writeTab('연도설정',['연도','원천16','국민연금율','건강보험율','장기요양율','고용보험율','개인연금율'],d.years.map(function(y){return[y.year,y.total16,y.ratePension,y.rateHealth,y.rateCare,y.rateEmploy,y.ratePensionPrivate]}));
  writeTab('TAI',['연도','PS실수령액','고과','지급율','업무성과급','기준급','고정시간외','전환급','명절상여'],d.tai.map(function(t){return[t.year,t.psNet,t.grade,t.payRate,t.perfBonus,t.base,t.fixedOT,t.convert,t.holidayBonus]}));
- writeTab('메모',['제목','내용'],d.memos.map(function(m){return[m.title,m.body]}));var r=d.remit||{};writeTab('송금',['항목','세이프박스','계좌잔액','카드결제액','추가지출','카카오뱅크','증여금','용돈'],[[(r.entries||[]).join(','),r.safe||0,r.balance||0,r.card||0,r.extra||0,r.kakao||0,r.gift||0,r.allowance||0]]);
+ writeTab('메모',['제목','내용'],d.memos.map(function(m){return[m.title,m.body]}));var r=d.remit||{};writeTab('송금',['항목','세이프박스','계좌잔액','카드결제액','추가지출','카카오뱅크','증여금','용돈','메모'],[[(r.entries||[]).join(','),r.safe||0,r.balance||0,r.card||0,r.extra||0,r.kakao||0,r.gift||0,r.allowance||0,r.memo||'']]);
 }`;
 function openSync(){
  showModal(`<h3 class="font-bold text-lg mb-3">시트 동기화</h3>
