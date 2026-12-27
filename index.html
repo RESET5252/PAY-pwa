@@ -32,9 +32,10 @@
 const KEY='pay_data_v1', URLKEY='pay_script_url';
 let data=JSON.parse(localStorage.getItem(KEY)||'{"years":[],"entries":[],"tai":[],"memos":[]}');
 let tab='pay', yearFilter=null, openId=null;
-if(localStorage.getItem('pay_dark')==='1')document.documentElement.classList.add('dark');
+function applyScheme(){const d=document.documentElement.classList.contains('dark');document.querySelector('meta[name=color-scheme]').content=d?'dark':'only light';document.documentElement.style.colorScheme=d?'dark':'only light'}
+if(localStorage.getItem('pay_dark')==='1')document.documentElement.classList.add('dark');applyScheme();
 function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
-function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('pay_dark',document.documentElement.classList.contains('dark')?'1':'0')}
+function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('pay_dark',document.documentElement.classList.contains('dark')?'1':'0');applyScheme()}
 const fmt=n=>Math.round(n||0).toLocaleString('ko-KR');
 const rd10=x=>Math.floor(x/10)*10, ru10=x=>Math.ceil(x/10)*10;
 function yearSet(y){return data.years.find(v=>v.year===y)||{year:y,total16:0,ratePension:0,rateHealth:0,rateCare:0,rateEmploy:0,ratePensionPrivate:0}}
