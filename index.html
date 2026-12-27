@@ -37,6 +37,9 @@ if(localStorage.getItem('pay_dark')==='1')document.documentElement.classList.add
 function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
 function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('pay_dark',document.documentElement.classList.contains('dark')?'1':'0');applyScheme()}
 const fmt=n=>Math.round(n||0).toLocaleString('ko-KR');
+function parseExpr(v){let t=String(v??'').trim().replace(/^=/,'').replace(/,/g,'').replace(/\s+/g,'');if(!t)return 0;if(!/^[0-9.+\-*/()]+$/.test(t))return NaN;let i=0;function expr(){let x=term();while(t[i]==='+'||t[i]==='-'){const op=t[i++];if(i>=t.length)break;const y=term();x=op==='+'?x+y:x-y}return x}function term(){let x=factor();while(t[i]==='*'||t[i]==='/'){const op=t[i++];if(i>=t.length)break;const y=factor();x=op==='*'?x*y:x/y}return x}function factor(){if(t[i]==='+'||t[i]==='-'){const op=t[i++];const x=factor();return op==='-'?-x:x}if(t[i]==='('){i++;const x=expr();if(t[i]===')')i++;return x}const m=/^(\d+(?:\.\d*)?|\.\d+)/.exec(t.slice(i));if(!m)return NaN;i+=m[0].length;return parseFloat(m[0])}const r=expr();return i===t.length&&isFinite(r)?r:NaN}
+function fmtExprInput(el){const pos=el.selectionStart;let v=el.value.replace(/[^0-9,.+\-*/()= ]/g,'');v=v.replace(/\d[\d,]*(?:\.\d*)?/g,m=>{const clean=m.replace(/,/g,'');const[a,b]=clean.split('.');return Number(a||0).toLocaleString('ko-KR')+(b!==undefined?'.'+b:'')});el.value=v;try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}
+function blurExpr(el,money){const n=parseExpr(el.value);if(!isNaN(n))el.value=money?fmt(n):String(n)}
 const rd10=x=>Math.floor(x/10)*10, ru10=x=>Math.ceil(x/10)*10;
 function yearSet(y){return data.years.find(v=>v.year===y)||{year:y,total16:0,ratePension:0,rateHealth:0,rateCare:0,rateEmploy:0,ratePensionPrivate:0}}
 function calc(e){
@@ -163,7 +166,7 @@ function renderRemit(){
  }).filter(([e,i,d])=>calc(e).net>0&&d&&d>=from&&d<to);
  const salary=remitSalary(r);
  const total=(salary+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);
- const inp=(k,label)=>`<label class="flex justify-between items-center py-2 border-b dark:border-slate-700 text-sm"><span class="text-slate-500">${label}</span><input value="${Number(r[k]).toLocaleString('ko-KR')}" inputmode="numeric" oninput="fmtInput(this);remitSet('${k}',this.value)" class="w-36 text-right px-2 py-1.5 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`;
+ const inp=(k,label)=>`<label class="flex justify-between items-center py-2 border-b dark:border-slate-700 text-sm"><span class="text-slate-500">${label}</span><input value="${Number(r[k]).toLocaleString('ko-KR')}" inputmode="text" oninput="fmtExprInput(this);remitSet('${k}',this.value)" onblur="blurExpr(this,true)" class="w-36 text-right px-2 py-1.5 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`;
  document.getElementById('view').innerHTML=`<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-4">
  <div class="text-sm text-slate-500 mb-1">급여 항목 (복수 선택 가능)</div>
  <div class="max-h-56 overflow-y-auto rounded-xl border dark:border-slate-700 mb-2">
@@ -176,18 +179,18 @@ function renderRemit(){
  <div class="mt-4 p-4 rounded-2xl bg-blue-900 text-white text-center"><div class="text-sm opacity-80">송금액</div><div id="remitTotal" class="text-3xl font-bold num">${fmt(total)}원</div></div>
  <label class="block text-sm mt-3"><span class="text-slate-500">메모</span>
  <textarea rows="3" oninput="remitMemo(this.value)" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(r.memo||'')}</textarea></label>
- <p class="text-xs text-slate-500 mt-2">입력값은 이 기기에 저장되고, 동기화에서 시트에 반영하면 함께 저장돼요.</p></div>`;
+ <p class="text-xs text-slate-500 mt-2">금액 칸에 =100,000+50,000처럼 입력하면 합산돼요. 입력값은 이 기기에 저장되고, 동기화에서 시트에 반영하면 함께 저장돼요.</p></div>`;
 }
 function remitMemo(v){const r=remitData();r.memo=v;localStorage.setItem(KEY,JSON.stringify(data))}
 function remitToggle(i,on){const r=remitData();const k=String(i);r.entries=on?[...new Set([...r.entries,k])]:r.entries.filter(v=>v!==k);localStorage.setItem(KEY,JSON.stringify(data));renderRemit()}
-function remitSet(k,v){const r=remitData();r[k]=parseFloat(String(v).replace(/,/g,''))||0;localStorage.setItem(KEY,JSON.stringify(data));const total=(remitSalary(r)+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);const el=document.getElementById('remitTotal');if(el)el.textContent=fmt(total)+'원'}
+function remitSet(k,v){const r=remitData();const n=parseExpr(v);r[k]=isNaN(n)?r[k]:n;localStorage.setItem(KEY,JSON.stringify(data));const total=(remitSalary(r)+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);const el=document.getElementById('remitTotal');if(el)el.textContent=fmt(total)+'원'}
 function showModal(h){const m=document.getElementById('modal');document.getElementById('modalBody').innerHTML=h;m.classList.remove('hidden');m.classList.add('flex')}
 function closeModal(){const m=document.getElementById('modal');m.classList.add('hidden');m.classList.remove('flex')}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
-const F=(id,label,val,type='number')=>{const money=type==='number'&&id!=='year'&&Math.abs(val)>=1000;const v=money?Number(val).toLocaleString('ko-KR'):val;return `<label class="block text-sm mb-2"><span class="text-slate-500">${label}</span><input id="f_${id}" type="${type==='number'?'text':type}" inputmode="${type==='number'?'decimal':'text'}" ${money?'oninput="fmtInput(this)"':''} value="${esc(v)}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`};
+const F=(id,label,val,type='number')=>{const money=type==='number'&&id!=='year'&&Math.abs(val)>=1000;const v=money?Number(val).toLocaleString('ko-KR'):val;return `<label class="block text-sm mb-2"><span class="text-slate-500">${label}</span><input id="f_${id}" type="${type==='number'?'text':type}" inputmode="${type==='number'?'text':'text'}" ${type==='number'?`oninput="${money?'fmtExprInput(this)':''}" onblur="blurExpr(this,${money})"`:''} value="${esc(v)}" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700 num"></label>`};
 function fmtInput(el){const neg=el.value.trim().startsWith('-');const d=el.value.replace(/[^0-9]/g,'');el.value=d?(neg?'-':'')+Number(d).toLocaleString('ko-KR'):''}
 const val=id=>document.getElementById('f_'+id).value;
-const num=id=>parseFloat(String(val(id)).replace(/,/g,''))||0;
+const num=id=>{const n=parseExpr(val(id));return isNaN(n)?0:n};
 function editEntry(i){
  const e=i>=0?data.entries[i]:{year:new Date().getFullYear(),label:'',base:0,fixedOT:0,convert:0,holiday:0,incomeTax:0,healthExtra:0,careExtra:0,meal:13000,other2:0,pensionBase:0,privateBase:0,privateExtra:0,yearEnd:0,applyPension:1,applyHealth:1,applyCare:1,applyEmploy:1,applyPrivate:1,fixedNet:0,memo:''};
  showModal(`<h3 class="font-bold text-lg mb-3">${i>=0?'급여 수정':'급여 추가'}</h3>
