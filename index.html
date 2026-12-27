@@ -130,7 +130,7 @@ function psuChart(body){
  const num=t=>parseFloat(String(t).replace(/[^0-9.]/g,''));
  const baseM=/기준가[^0-9]*([0-9,]+)/.exec(body); if(!baseM)return'';
  const base=num(baseM[1]); const rows=[];
- body.split('\n').forEach(l=>{const m=/^\s*(\d+)%\s*\|\s*([0-9,]+)(?:\s*\|\s*([0-9,]+))?/.exec(l);if(m)rows.push({pct:+m[1],min:num(m[2]),max:m[3]?num(m[3]):null})});
+ body.split('\n').forEach(l=>{const m=/^\s*(\d+)%\s*\|\s*([0-9,]+)(?:\s*\|\s*([0-9,]+))?(?:\s*\|\s*(.+))?/.exec(l);if(m)rows.push({pct:+m[1],min:num(m[2]),max:m[3]?num(m[3]):null,note:(m[4]||'').trim()})});
  if(!rows.length)return'';
  const colors=['#93c5fd','#60a5fa','#3b82f6','#1d4ed8','#1e3a8a'];
  const maxPct=Math.max(...rows.map(r=>r.pct));
@@ -139,7 +139,7 @@ function psuChart(body){
  ${rows.map((r,i)=>`<div class="flex items-center gap-2 text-sm">
    <div class="w-12 text-right font-bold num">${r.pct}%</div>
    <div class="flex-1 h-6 rounded-md" style="background:${colors[i%colors.length]};width:${Math.round(r.pct/maxPct*100)}%"></div>
-   <div class="w-40 text-xs text-slate-500 num">${r.max?fmt(r.min)+' ~ '+fmt(r.max):fmt(r.min)+(i===0?' 이하':' 이상')}</div>
+   <div class="w-44 text-xs text-slate-500 num">${r.max?fmt(r.min)+' ~ '+fmt(r.max):fmt(r.min)+(i===0?' 이하':' 이상')}${r.note?' · '+esc(r.note):''}</div>
  </div>`).join('')}
  </div>`;
 }
