@@ -16,7 +16,7 @@
 <body class="bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
 <div class="max-w-3xl mx-auto px-3 pb-24">
 <header class="py-4 flex items-center justify-between">
-<h1 class="text-xl font-bold">💰 급여 장부</h1>
+<div><h1 class="text-xl font-bold">💰 급여 장부</h1><span id="syncState" class="text-[11px] font-bold"></span></div>
 <div class="flex gap-2">
 <button onclick="openSync()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 shadow text-sm">동기화</button>
 <button onclick="toggleDark()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 shadow text-sm">🌙</button>
@@ -29,12 +29,13 @@
 <div class="bg-white dark:bg-slate-800 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4" id="modalBody"></div>
 </div>
 <script>
-const KEY='pay_data_v1', URLKEY='pay_script_url';
+const KEY='pay_data_v1', URLKEY='pay_script_url', DIRTYKEY='pay_sync_dirty';
+let suppressAuto=false,autoTimer=null,syncing=false;
 let data=JSON.parse(localStorage.getItem(KEY)||'{"years":[],"entries":[],"tai":[],"memos":[]}');
 let tab='pay', yearFilter=null, openId=null;
 function applyScheme(){const d=document.documentElement.classList.contains('dark');document.querySelector('meta[name=color-scheme]').content=d?'dark':'only light';document.documentElement.style.colorScheme=d?'dark':'only light'}
 if(localStorage.getItem('pay_dark')==='1')document.documentElement.classList.add('dark');applyScheme();
-function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));if(!suppressAuto)markDirty();render()}
 function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('pay_dark',document.documentElement.classList.contains('dark')?'1':'0');applyScheme()}
 const fmt=n=>Math.round(n||0).toLocaleString('ko-KR');
 function parseExpr(v){let t=String(v??'').trim().replace(/^=/,'').replace(/,/g,'').replace(/\s+/g,'');if(!t)return 0;if(!/^[0-9.+\-*/()]+$/.test(t))return NaN;let i=0;function expr(){let x=term();while(t[i]==='+'||t[i]==='-'){const op=t[i++];if(i>=t.length)break;const y=term();x=op==='+'?x+y:x-y}return x}function term(){let x=factor();while(t[i]==='*'||t[i]==='/'){const op=t[i++];if(i>=t.length)break;const y=factor();x=op==='*'?x*y:x/y}return x}function factor(){if(t[i]==='+'||t[i]==='-'){const op=t[i++];const x=factor();return op==='-'?-x:x}if(t[i]==='('){i++;const x=expr();if(t[i]===')')i++;return x}const m=/^(\d+(?:\.\d*)?|\.\d+)/.exec(t.slice(i));if(!m)return NaN;i+=m[0].length;return parseFloat(m[0])}const r=expr();return i===t.length&&isFinite(r)?r:NaN}
@@ -179,11 +180,11 @@ function renderRemit(){
  <div class="mt-4 p-4 rounded-2xl bg-blue-900 text-white text-center"><div class="text-sm opacity-80">송금액</div><div id="remitTotal" class="text-3xl font-bold num">${fmt(total)}원</div></div>
  <label class="block text-sm mt-3"><span class="text-slate-500">메모</span>
  <textarea rows="3" oninput="remitMemo(this.value)" class="w-full mt-0.5 px-3 py-2 rounded-lg border dark:border-slate-600 dark:bg-slate-700">${esc(r.memo||'')}</textarea></label>
- <p class="text-xs text-slate-500 mt-2">금액 칸에 =100,000+50,000처럼 입력하면 합산돼요. 입력값은 이 기기에 저장되고, 동기화에서 시트에 반영하면 함께 저장돼요.</p></div>`;
+ <p class="text-xs text-slate-500 mt-2">금액 칸에 =100,000+50,000처럼 입력하면 합산돼요. 입력값은 변경 후 약 1.5초 뒤 자동으로 시트에 반영돼요.</p></div>`;
 }
-function remitMemo(v){const r=remitData();r.memo=v;localStorage.setItem(KEY,JSON.stringify(data))}
-function remitToggle(i,on){const r=remitData();const k=String(i);r.entries=on?[...new Set([...r.entries,k])]:r.entries.filter(v=>v!==k);localStorage.setItem(KEY,JSON.stringify(data));renderRemit()}
-function remitSet(k,v){const r=remitData();const n=parseExpr(v);r[k]=isNaN(n)?r[k]:n;localStorage.setItem(KEY,JSON.stringify(data));const total=(remitSalary(r)+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);const el=document.getElementById('remitTotal');if(el)el.textContent=fmt(total)+'원'}
+function remitMemo(v){const r=remitData();r.memo=v;localStorage.setItem(KEY,JSON.stringify(data));markDirty()}
+function remitToggle(i,on){const r=remitData();const k=String(i);r.entries=on?[...new Set([...r.entries,k])]:r.entries.filter(v=>v!==k);localStorage.setItem(KEY,JSON.stringify(data));markDirty();renderRemit()}
+function remitSet(k,v){const r=remitData();const n=parseExpr(v);r[k]=isNaN(n)?r[k]:n;localStorage.setItem(KEY,JSON.stringify(data));markDirty();const total=(remitSalary(r)+r.safe+r.balance)-(r.card+r.extra+r.kakao+r.gift+r.allowance);const el=document.getElementById('remitTotal');if(el)el.textContent=fmt(total)+'원'}
 function showModal(h){const m=document.getElementById('modal');document.getElementById('modalBody').innerHTML=h;m.classList.remove('hidden');m.classList.add('flex')}
 function closeModal(){const m=document.getElementById('modal');m.classList.add('hidden');m.classList.remove('flex')}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
@@ -278,6 +279,7 @@ function openSync(){
  <div class="flex gap-2 mb-3">
  <button onclick="syncLoad()" class="flex-1 py-2 rounded-lg bg-blue-900 text-white font-bold">시트에서 불러오기</button>
  <button onclick="syncSave()" class="flex-1 py-2 rounded-lg bg-emerald-700 text-white font-bold">시트에 반영</button></div>
+ <p class="text-xs text-slate-500 mb-2">앱을 열 때 시트에서 자동으로 불러오고, 기록을 바꾸면 약 1.5초 뒤 자동으로 시트에 반영돼요. 아래 버튼으로 수동 동기화도 할 수 있어요.</p>
  <p id="syncMsg" class="text-sm text-slate-500 mb-3"></p>
  <button onclick="navigator.clipboard.writeText(SCRIPT_CODE);document.getElementById('syncMsg').textContent='Apps Script 코드를 복사했어요.'" class="w-full py-2 rounded-lg bg-slate-200 dark:bg-slate-700 mb-2">Apps Script 코드 복사</button>
  <div class="flex gap-2">
@@ -285,16 +287,52 @@ function openSync(){
  <label class="flex-1 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 text-center cursor-pointer">JSON 가져오기<input type="file" accept=".json" class="hidden" onchange="importJson(this)"></label></div>
  <button onclick="closeModal()" class="w-full py-2 rounded-lg mt-3 bg-slate-100 dark:bg-slate-700">닫기</button>`);
 }
-function syncUrl(){const u=val('url').trim();localStorage.setItem(URLKEY,u);return u}
-async function syncLoad(){
- const u=syncUrl(),msg=document.getElementById('syncMsg');msg.textContent='불러오는 중…';
- try{const r=await fetch(u);const d=await r.json();if(!d.entries)throw 0;data=d;save();msg.textContent='불러왔어요. 급여 '+d.entries.length+'건';}
- catch(e){msg.textContent='실패했어요. 주소와 배포 설정을 확인해 주세요.'}
+function storedUrl(){return (localStorage.getItem(URLKEY)||'').trim()}
+function syncUrl(){const el=document.getElementById('f_url');if(!el)return storedUrl();const u=el.value.trim();if(u!==storedUrl())localStorage.setItem(DIRTYKEY,'1');localStorage.setItem(URLKEY,u);return u}
+function isDirty(){return localStorage.getItem(DIRTYKEY)==='1'}
+function setSyncState(t,c){const el=document.getElementById('syncState');if(el){el.textContent=t;el.style.color=c||''}}
+function refreshSyncState(){
+ if(!storedUrl())setSyncState('동기화 미연결','#94a3b8');
+ else if(isDirty())setSyncState('동기화 반영 대기·실패','#e11d48');
+ else setSyncState('동기화됨','#0d9488');
 }
-async function syncSave(){
- const u=syncUrl(),msg=document.getElementById('syncMsg');msg.textContent='반영 중…';
- try{await fetch(u,{method:'POST',body:JSON.stringify(data)});msg.textContent='시트에 반영했어요.';}
- catch(e){msg.textContent='실패했어요. 주소와 배포 설정을 확인해 주세요.'}
+function markDirty(){localStorage.setItem(DIRTYKEY,'1');refreshSyncState();scheduleAutoPush()}
+function scheduleAutoPush(){if(!storedUrl())return;clearTimeout(autoTimer);autoTimer=setTimeout(()=>syncSave(true),1500)}
+async function syncLoad(auto){
+ const u=auto?storedUrl():syncUrl(),msg=document.getElementById('syncMsg');const say=t=>{if(msg)msg.textContent=t};
+ if(!u){if(!auto)say('먼저 웹 앱 주소를 입력해 주세요.');refreshSyncState();return}
+ if(auto&&isDirty()){scheduleAutoPush();return}
+ if(syncing){if(!auto)say('동기화 중이에요. 잠시 뒤 다시 눌러 주세요.');return}
+ if(!auto&&!confirm('시트 내용으로 이 기기 데이터를 덮어쓸까요?\n시트가 비어 있으면 불러오지 않아요.'))return;
+ syncing=true;setSyncState('동기화 불러오는 중...','#d97706');if(!auto)say('불러오는 중…');
+ try{
+  const r=await fetch(u);const d=await r.json();
+  if(!d||!Array.isArray(d.entries))throw 0;
+  if(auto&&isDirty()){scheduleAutoPush();refreshSyncState();return}
+  if(!d.entries.length&&data.entries&&data.entries.length){
+   say('시트가 비어 있어 이 기기 데이터를 지키기 위해 불러오기를 중단했어요. 시트에 반영을 눌러 주세요.');
+   setSyncState('빈 시트 보호됨 · 반영 필요','#d97706');return;
+  }
+  data={years:Array.isArray(d.years)?d.years:[],entries:d.entries,tai:Array.isArray(d.tai)?d.tai:[],memos:Array.isArray(d.memos)?d.memos:[],remit:d.remit};
+  suppressAuto=true;save();suppressAuto=false;
+  localStorage.setItem(DIRTYKEY,'0');refreshSyncState();
+  say('불러왔어요. 급여 '+d.entries.length+'건');
+ }catch(e){setSyncState('동기화 불러오기 실패','#e11d48');if(!auto)say('실패했어요. 주소와 배포 설정을 확인해 주세요.')}
+ finally{syncing=false}
+}
+async function syncSave(auto){
+ const u=auto?storedUrl():syncUrl(),msg=document.getElementById('syncMsg');const say=t=>{if(msg)msg.textContent=t};
+ if(!u){if(!auto)say('먼저 웹 앱 주소를 입력해 주세요.');refreshSyncState();return}
+ if(!auto&&!confirm('앱 기록 '+data.entries.length+'건으로 시트 내용을 덮어쓸까요?'))return;
+ if(syncing){scheduleAutoPush();return}
+ syncing=true;setSyncState('동기화 반영 중...','#d97706');if(!auto)say('반영 중…');
+ const body=JSON.stringify(data);
+ try{
+  await fetch(u,{method:'POST',body});
+  if(JSON.stringify(data)===body){localStorage.setItem(DIRTYKEY,'0');refreshSyncState();say('시트에 반영했어요.')}
+  else{localStorage.setItem(DIRTYKEY,'1');refreshSyncState();scheduleAutoPush()}
+ }catch(e){localStorage.setItem(DIRTYKEY,'1');setSyncState('동기화 반영 실패','#e11d48');if(!auto)say('실패했어요. 주소와 배포 설정을 확인해 주세요.')}
+ finally{syncing=false}
 }
 function exportJson(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download='급여장부-백업.json';a.click();
@@ -303,7 +341,9 @@ function importJson(inp){
  const f=inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{try{data=JSON.parse(r.result);save();closeModal()}catch(e){alert('파일을 읽지 못했어요')}};r.readAsText(f);
 }
-render();
+render();refreshSyncState();
+if(storedUrl()){if(isDirty())scheduleAutoPush();else syncLoad(true)}
+window.addEventListener('online',()=>{if(isDirty())scheduleAutoPush();else if(storedUrl())syncLoad(true)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
